@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Retail Search - Solr</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header>
+    <h1>Retail Search <span>powered by Solr</span></h1>
+    <nav>
+      <button class="tab active" data-tab="search">Search</button>
+      <button class="tab" data-tab="examples">Learning examples</button>
+      <button class="tab" data-tab="synonyms">Synonyms</button>
+    </nav>
+  </header>
+
+  <!-- ============ SEARCH TAB ============ -->
+  <main id="tab-search" class="tab-panel">
+    <form id="search-form" class="searchbar">
+      <input id="q" type="search" placeholder="Search products, e.g. red heart, lantern, 85123A, C536383..." autocomplete="off">
+      <button type="submit">Search</button>
+      <label class="check" title="Send the text as a raw Solr (Lucene) query, e.g. Description:lantern or Country:&quot;United Kingdom&quot;">
+        <input id="raw" type="checkbox"> Raw Solr query
+      </label>
+    </form>
+
+    <div class="layout">
+      <aside>
+        <section>
+          <h3>Country</h3>
+          <div id="country-facets" class="facets"></div>
+        </section>
+
+        <section>
+          <h3>Order status</h3>
+          <label class="radio"><input type="radio" name="cancelled" value="any" checked> Any <small id="cnt-any"></small></label>
+          <label class="radio"><input type="radio" name="cancelled" value="false"> Completed <small id="cnt-false"></small></label>
+          <label class="radio"><input type="radio" name="cancelled" value="true"> Cancelled <small id="cnt-true"></small></label>
+        </section>
+
+        <section>
+          <h3>Unit price</h3>
+          <div class="row">
+            <input id="price-min" type="number" step="0.01" placeholder="Min">
+            <input id="price-max" type="number" step="0.01" placeholder="Max">
+          </div>
+        </section>
+
+        <section>
+          <h3>Invoice date</h3>
+          <input id="date-from" type="date" min="2010-12-01" max="2011-12-31">
+          <input id="date-to" type="date" min="2010-12-01" max="2011-12-31">
+        </section>
+
+        <section>
+          <h3>Sort by</h3>
+          <select id="sort">
+            <option value="score desc">Relevance</option>
+            <option value="UnitPrice desc">Price: high to low</option>
+            <option value="UnitPrice asc">Price: low to high</option>
+            <option value="TotalPrice desc">Total: high to low</option>
+            <option value="InvoiceDate desc">Newest first</option>
+            <option value="InvoiceDate asc">Oldest first</option>
+            <option value="Quantity desc">Quantity: high to low</option>
+          </select>
+        </section>
+
+        <section>
+          <h3>Boost (business rule)</h3>
+          <p class="hint">Push one country's results higher with <code>bq</code>.</p>
+          <select id="boost-country"><option value="">No boost</option></select>
+          <label class="inline">Weight <input id="boost-weight" type="number" min="1" max="100" value="5"></label>
+        </section>
+
+        <div class="actions">
+          <button id="apply" type="button">Apply filters</button>
+          <button id="reset" type="button" class="secondary">Reset</button>
+        </div>
+      </aside>
+
+      <section class="results">
+        <div id="status" class="status"></div>
+        <div id="stats" class="stats"></div>
+        <div class="solr-url">Solr request: <a id="solr-url" target="_blank"></a></div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Description</th><th>Stock code</th><th>Invoice</th><th>Qty</th>
+                <th>Unit price</th><th>Total</th><th>Country</th><th>Date</th><th>Customer</th><th>Score</th>
+              </tr>
+            </thead>
+            <tbody id="results"></tbody>
+          </table>
+        </div>
+        <div class="pager">
+          <button id="prev" type="button" class="secondary">&laquo; Prev</button>
+          <span id="page-info"></span>
+          <button id="next" type="button" class="secondary">Next &raquo;</button>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <!-- ============ EXAMPLES TAB ============ -->
+  <main id="tab-examples" class="tab-panel hidden">
+    <div class="layout">
+      <aside id="example-list" class="example-list"></aside>
+      <section class="results">
+        <h2 id="ex-title">Pick an example on the left</h2>
+        <p id="ex-note" class="hint"></p>
+        <div class="solr-url">Solr request: <a id="ex-url" target="_blank"></a></div>
+        <div id="ex-summary" class="stats"></div>
+        <pre id="ex-json"></pre>
+      </section>
+    </div>
+  </main>
+
+  <!-- ============ SYNONYMS TAB ============ -->
+  <main id="tab-synonyms" class="tab-panel hidden">
+    <div class="cards">
+      <section class="card">
+        <h3>1. Test a word</h3>
+        <p class="hint">Runs <code>q=Description:&lt;word&gt;&amp;rows=0</code> and shows numFound. Try it before and after adding synonyms.</p>
+        <div class="row">
+          <input id="syn-test" type="text" value="lamp">
+          <button id="syn-test-btn" type="button">Count</button>
+        </div>
+        <div id="syn-test-result" class="big"></div>
+      </section>
+
+      <section class="card">
+        <h3>2. Add a synonym group</h3>
+        <p class="hint">Comma-separated words that should match each other, e.g. <code>lamp, lantern, light</code>. The collection is reloaded automatically.</p>
+        <div class="row">
+          <input id="syn-words" type="text" placeholder="lamp, lantern, light">
+          <button id="syn-add" type="button">Add &amp; reload</button>
+        </div>
+        <div id="syn-msg" class="msg"></div>
+      </section>
+
+      <section class="card wide">
+        <h3>Current synonyms <button id="syn-refresh" type="button" class="secondary small">Refresh</button></h3>
+        <table>
+          <thead><tr><th>Word</th><th>Also matches</th><th></th></tr></thead>
+          <tbody id="syn-list"></tbody>
+        </table>
+      </section>
+    </div>
+  </main>
+
+  <script src="app.js"></script>
+</body>
+</html>
